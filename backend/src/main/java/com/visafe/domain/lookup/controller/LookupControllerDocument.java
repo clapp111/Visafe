@@ -46,7 +46,10 @@ public interface LookupControllerDocument {
     })
     ResponseEntity<LookupResponse> lookup(@PathVariable String confirmationNo);
 
-    @Operation(summary = "계약서 파일 대조", description = "브라우저가 계산한 파일의 keccak256을 확정 기록의 원본 파일 해시와 비교한다. 파일은 서버로 보내지 않는다.")
+    @Operation(
+            summary = "계약서 파일 대조",
+            description =
+                    "브라우저가 계산한 파일의 keccak256을 원본 파일 해시 자리에 넣어 확정 기록의 묶음 해시를 다시 계산하고, 온체인 값과 비교한다. 파일은 서버로 보내지 않는다.")
     @ApiResponses({
         @ApiResponse(
                 responseCode = "200",
@@ -66,6 +69,13 @@ public interface LookupControllerDocument {
         @ApiResponse(
                 responseCode = "404",
                 description = "LOOKUP_NOT_FOUND(확인번호에 해당하는 계약 없음)",
+                content =
+                        @Content(
+                                mediaType = MediaType.APPLICATION_JSON_VALUE,
+                                schema = @Schema(implementation = ErrorResponse.class))),
+        @ApiResponse(
+                responseCode = "503",
+                description = "LOOKUP_CHAIN_UNAVAILABLE(블록체인 기록을 읽지 못함)",
                 content =
                         @Content(
                                 mediaType = MediaType.APPLICATION_JSON_VALUE,
