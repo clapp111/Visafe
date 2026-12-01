@@ -184,7 +184,7 @@ A1\~A4는 이미 구현되어 있어 그대로 씁니다. 로그인하면 `{gran
 
 ### L2. POST /lookup/{confirmationNo}/file-check — 파일 대조
 
-파일은 서버로 보내지 않습니다. 브라우저가 파일 바이트 전체의 keccak256을 계산해 해시만 보내면(js-sha3 또는 ethers의 keccak256), 서버는 확정 기록(`chain_records`의 CONFIRM)에 있는 `file_hash`와 비교합니다.
+파일은 서버로 보내지 않습니다. 브라우저가 파일 바이트 전체의 keccak256을 계산해 해시만 보내면(js-sha3 또는 ethers의 keccak256), 서버는 원본 파일 해시 자리에 받은 해시를 넣어 확정 기록(CONFIRM)의 `record_hash`를 다시 계산하고 온체인 값과 비교합니다. DB에 저장된 파일 해시만 바꿔서는 결과가 달라지지 않습니다.
 
 ```json
 // 요청
@@ -197,9 +197,9 @@ A1\~A4는 이미 구현되어 있어 그대로 씁니다. 로그인하면 `{gran
 }
 ```
 
-- `uploadedFileHash`는 요청으로 받은 `fileHash`, `recordedFileHash`는 확정 기록의 `file_hash`입니다.
+- `uploadedFileHash`는 요청으로 받은 `fileHash`, `recordedFileHash`는 확정 회차의 원본 파일 해시(`contract_files.file_hash`, L1 무결성 검사와 같은 값)입니다.
 - `match: false`이면 화면은 불일치 안내(다시 스캔한 파일은 값이 달라진다는 설명과 1350 문의)를 보여 줍니다.
-- 에러: `400 FILE_HASH_INVALID_FORMAT` · `404 LOOKUP_NOT_FOUND`
+- 에러: `400 FILE_HASH_INVALID_FORMAT` · `404 LOOKUP_NOT_FOUND` · `503 LOOKUP_CHAIN_UNAVAILABLE`
 
 ## ② 고용주 계약 등록 API
 
@@ -685,6 +685,7 @@ R4의 `fields`(AI 값, 값 출처, 경고, 근거 조항)에 M2의 `employer`, `
 | `LOOKUP_INVALID_FORMAT` | 400 | 확인번호 형식이 아님 | L1, L2 |
 | `LOOKUP_NOT_FOUND` | 404 | 확정된 계약 중 그 번호가 없음 | L1, L2 |
 | `FILE_HASH_INVALID_FORMAT` | 400 | 파일 해시가 0x + 소문자 16진수 64자리가 아님 | L2 |
+| `LOOKUP_CHAIN_UNAVAILABLE` | 503 | 블록체인 기록을 읽지 못함 | L2 |
 
 ### C. 구현 전에 정해야 할 것
 

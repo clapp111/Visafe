@@ -118,15 +118,17 @@ public class LookupService {
     }
 
     /**
-     * 가지고 있는 계약서 파일의 해시를 확정 기록의 원본 파일 해시와 비교한다.
+     * 가지고 있는 계약서 파일이 블록체인에 기록된 확정본의 원본 파일인지 확인한다.
      *
-     * <p>파일 대조 API(L2)에서 쓴다. 파일은 서버로 오지 않고 브라우저가 계산한 keccak256만 받는다.</p>
+     * <p>파일 대조 API(L2)에서 쓴다. 파일은 서버로 오지 않고 브라우저가 계산한 keccak256만 받는다.
+     * 원본 파일 해시 자리에 받은 해시를 넣어 확정 기록의 묶음 해시를 다시 계산하고 온체인 값과 비교하므로,
+     * DB에 저장된 파일 해시만 바꿔서는 결과가 달라지지 않는다.</p>
      *
      * @param confirmationNo 사용자가 입력한 확인번호 (대소문자·하이픈 무관)
      * @param request 브라우저가 계산한 파일 해시
-     * @return 일치 여부와 두 해시
+     * @return 일치 여부, 받은 해시, 확정 회차의 원본 파일 해시
      * @throws RestApiException 확인번호 형식이 틀린 경우, 파일 해시가 0x + 소문자 16진수 64자리가 아닌 경우,
-     *                          또는 확정·종료된 계약 중 그 번호가 없는 경우
+     *                          확정·종료된 계약 중 그 번호가 없는 경우, 또는 체인을 읽지 못한 경우
      */
     public FileCheckResponse checkFile(String confirmationNo, FileCheckRequest request) {
         String normalized = normalize(confirmationNo);
@@ -134,12 +136,24 @@ public class LookupService {
             throw new RestApiException(CustomErrorCode.FILE_HASH_INVALID_FORMAT);
         }
         Contract contract = findPublicContract(normalized);
-        String recordedFileHash = chainRecordRepository
-                .findFirstByContractVersionIdAndRecordTypeOrderByIdDesc(
-                        contract.getCurrentVersion().getId(), RecordType.CONFIRM)
-                .orElseThrow(() -> new RestApiException(CustomErrorCode.LOOKUP_NOT_FOUND))
-                .getFileHash();
-        return new FileCheckResponse(recordedFileHash.equals(request.fileHash()), request.fileHash(), recordedFileHash);
+        ContractVersion version = contract.getCurrentVersion();
+        ContractLaborTerms terms =
+                contractLaborTermsRepository.findById(version.getId()).orElseThrow();
+        ChainRecord record = chainRecordRepository
+                .findFirstByContractVersionIdAndRecordTypeOrderByIdDesc(version.getId(), RecordType.CONFIRM)
+                .orElseThrow(() -> new RestApiException(CustomErrorCode.LOOKUP_NOT_FOUND));
+        String expected = recomputeRecordHash(contract, version, terms, record, request.fileHash());
+        Optional<String> onChain;
+        try {
+            onChain = readRecordHash(record);
+        } catch (RuntimeException e) {
+            log.warn("[파일 대조] 온체인 기록을 읽지 못함 - contractId={}", contract.getId(), e);
+            throw new RestApiException(CustomErrorCode.LOOKUP_CHAIN_UNAVAILABLE);
+        }
+        return new FileCheckResponse(
+                onChain.filter(expected::equals).isPresent(),
+                request.fileHash(),
+                version.getContractFile().getFileHash());
     }
 
     // =========================================================================
@@ -210,7 +224,8 @@ public class LookupService {
             return new Integrity(IntegrityStatus.PENDING, checkedAt);
         }
         ChainRecord record = confirmRecord.get();
-        String expected = recomputeRecordHash(contract, version, terms, record);
+        String expected = recomputeRecordHash(
+                contract, version, terms, record, version.getContractFile().getFileHash());
         try {
             IntegrityStatus status = readRecordHash(record)
                     .filter(expected::equals)
@@ -251,10 +266,11 @@ public class LookupService {
      * @param version 확정 회차
      * @param terms 확정 회차의 항목 값
      * @param record 확정 기록
+     * @param fileHash 원본 파일 해시 (무결성은 저장된 값, 파일 대조는 받은 값)
      * @return 다시 계산한 묶음 해시
      */
     private String recomputeRecordHash(
-            Contract contract, ContractVersion version, ContractLaborTerms terms, ChainRecord record) {
+            Contract contract, ContractVersion version, ContractLaborTerms terms, ChainRecord record, String fileHash) {
         Long requestedEventId = contractEventRepository
                 .findFirstByContractVersionIdAndEventTypeOrderByIdAsc(
                         version.getId(), ContractEventType.CHAIN_RECORD_REQUESTED)
@@ -272,7 +288,7 @@ public class LookupService {
         return ChainRecordHash.confirmRecordHash(
                 ChainRecordHash.anchorKey(contract.getConfirmationNo()),
                 eventsHash,
-                version.getContractFile().getFileHash(),
+                fileHash,
                 TermItemsHash.of(terms),
                 translationHash,
                 ChainRecordHash.workerId(contract.getWorker().getId(), record.getNonce()));

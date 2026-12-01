@@ -71,6 +71,7 @@ public enum CustomErrorCode implements ErrorCode {
     LOOKUP_INVALID_FORMAT(HttpStatus.BAD_REQUEST, 400, "확인번호 형식이 올바르지 않습니다."),
     LOOKUP_NOT_FOUND(HttpStatus.NOT_FOUND, 404, "확인번호에 해당하는 계약이 없습니다."),
     FILE_HASH_INVALID_FORMAT(HttpStatus.BAD_REQUEST, 400, "파일 해시 형식이 올바르지 않습니다."),
+    LOOKUP_CHAIN_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, 503, "블록체인 기록을 읽지 못했습니다. 잠시 후 다시 시도해 주세요."),
 
     // 공통 500 에러 코드
     COMMON_INTERNAL_SERVER_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, 500, "서버 내부 오류가 발생했습니다.");

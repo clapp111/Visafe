@@ -228,6 +228,38 @@ class LookupApiPostgresTest {
                 .andExpect(jsonPath("$.errorCode").value("LOOKUP_NOT_FOUND"));
     }
 
+    @Test
+    void fileCheckIgnoresTamperedFileHashInDb() throws Exception {
+        Contract contract = confirmedContract();
+        String recorded = contract.getCurrentVersion().getContractFile().getFileHash();
+        String forged = "0x" + "a".repeat(64);
+        em.createNativeQuery("update chain_records set file_hash = :forged where contract_version_id = :id")
+                .setParameter("forged", forged)
+                .setParameter("id", contract.getCurrentVersion().getId())
+                .executeUpdate();
+        em.clear();
+
+        // DB의 파일 해시를 바꿔도 온체인 기록과 맞는 원본만 일치한다.
+        fileCheck(contract.getConfirmationNo(), forged)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.match").value(false))
+                .andExpect(jsonPath("$.recordedFileHash").value(recorded));
+        fileCheck(contract.getConfirmationNo(), recorded)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.match").value(true));
+    }
+
+    @Test
+    void fileCheckChainReadFailureIsUnavailable() throws Exception {
+        Contract contract = confirmedContract();
+        String recorded = contract.getCurrentVersion().getContractFile().getFileHash();
+        doThrow(new IllegalStateException("RPC 시간 초과")).when(chainRecorder).readRecordHash(anyString(), any());
+
+        fileCheck(contract.getConfirmationNo(), recorded)
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.errorCode").value("LOOKUP_CHAIN_UNAVAILABLE"));
+    }
+
     /** 근로자가 이해했다고 응답하고 블록체인 기록까지 끝난 계약 */
     private Contract confirmedContract() throws Exception {
         Contract contract = recordingContract();
