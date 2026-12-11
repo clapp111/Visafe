@@ -95,6 +95,11 @@ cors:
   allowed-origins: ${CORS_ALLOWED_ORIGINS:}
 
 visafe:
+  # Keycloak(SSO). issuer-uri가 비어 있으면 Keycloak 토큰은 받지 않고 자체 발급 토큰만 검증한다.
+  keycloak:
+    issuer-uri: ${KEYCLOAK_ISSUER_URI:}
+    client-id: ${KEYCLOAK_CLIENT_ID:visafe-web}
+
   chain:
     sepolia-enabled: ${SEPOLIA_RECORDING_ENABLED:false}
     rpc-url: ${SEPOLIA_RPC_URL:}
