@@ -1,6 +1,6 @@
 {
   "realm": "sso-demo",
-  "displayName": "Visafe SSO",
+  "displayName": "Cryptography and Authentication SSO",
   "enabled": true,
   "sslRequired": "external",
   "registrationAllowed": false,
