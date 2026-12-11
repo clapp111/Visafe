@@ -1,6 +1,12 @@
 import axios, { isAxiosError, type InternalAxiosRequestConfig } from "axios";
+import { routes } from "@/shared/config";
 import { getApiErrorCode } from "./error";
-import type { components } from "./schema";
+import {
+  getKeycloakToken,
+  initKeycloak,
+  logoutFromKeycloak,
+  refreshKeycloakToken,
+} from "./keycloak";
 
 type SessionRequest = InternalAxiosRequestConfig & {
   sessionVersion?: number;
@@ -35,20 +41,30 @@ export function setSessionExpiredHandler(handler: () => void) {
   };
 }
 
+/** Keycloak SSO 세션이 있으면 그 액세스 토큰으로 세션을 복원한다. 세션이 없으면 false. */
+export async function restoreAccessToken(): Promise<boolean> {
+  const authenticated = await initKeycloak(() => {
+    setAccessToken(null);
+    onSessionExpired?.();
+  });
+  const token = authenticated ? getKeycloakToken() : undefined;
+  setAccessToken(token ?? null);
+  return token !== undefined;
+}
+
 export function reissueAccessToken(): Promise<void> {
   const version = sessionVersion;
   if (refresh?.version === version) {
     return refresh.request;
   }
 
-  const request = authApi
-    .post<components["schemas"]["TokenResponse"]>("/auth/reissue")
-    .then(({ data }) => {
-      if (version !== sessionVersion || !data?.accessToken) {
+  const request = refreshKeycloakToken()
+    .then((token) => {
+      if (version !== sessionVersion || !token) {
         throw new Error("Unable to restore the access token");
       }
 
-      accessToken = data.accessToken;
+      accessToken = token;
     })
     .finally(() => {
       if (refresh?.version === version) {
@@ -65,12 +81,12 @@ export function logoutSession(): Promise<void> {
     return logout;
   }
 
-  // Let any pending refresh cookie arrive before revoking it.
+  // Let any pending token refresh finish before ending the Keycloak session.
   logout = Promise.resolve(refresh?.request)
     .catch(() => undefined)
     .then(async () => {
-      await authApi.post("/auth/logout");
       setAccessToken(null);
+      await logoutFromKeycloak(`${window.location.origin}${routes.login}`);
     })
     .finally(() => {
       logout = undefined;

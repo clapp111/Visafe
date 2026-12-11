@@ -5,17 +5,14 @@ import { useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import {
-  reissueAccessToken,
+  loginWithKeycloak,
+  restoreAccessToken,
   setAccessToken,
   setSessionExpiredHandler,
   type components,
 } from "@/shared/api";
 import { routes } from "@/shared/config";
-import {
-  fetchCurrentMember,
-  useLoginMutation,
-  useLogoutMutation,
-} from "../api/session";
+import { fetchCurrentMember, useLogoutMutation } from "../api/session";
 import { getLoginPath } from "./navigation";
 import type { SessionMember } from "./types";
 
@@ -30,12 +27,11 @@ type MemberLanguage = Pick<
 
 interface SessionContextValue {
   session: Session;
-  login: (
-    values: components["schemas"]["LoginRequest"],
-  ) => Promise<SessionMember>;
+  /** Keycloak 로그인 화면으로 이동한다. 로그인하면 redirectUri로 돌아온다. */
+  login: (redirectUri: string) => Promise<void>;
   logout: () => Promise<void>;
   updateMemberLanguage: (member: MemberLanguage) => void;
-  isLoggingIn: boolean;
+  /** Keycloak 세션 확인이나 Visafe 회원 확인에 실패한 이유 */
   loginError: unknown;
 }
 
@@ -45,7 +41,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const [session, setSession] = useState<Session>({ status: "restoring" });
-  const loginMutation = useLoginMutation();
+  const [loginError, setLoginError] = useState<unknown>(null);
   const logoutMutation = useLogoutMutation();
 
   useEffect(() => {
@@ -58,16 +54,23 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
     async function restoreSession() {
       try {
-        await reissueAccessToken();
-        if (active) {
-          const member = await fetchCurrentMember();
-          if (active) {
-            setSession({ status: "authenticated", member });
-          }
+        const restored = await restoreAccessToken();
+        if (!active) {
+          return;
         }
-      } catch {
+        if (!restored) {
+          setSession({ status: "guest" });
+          return;
+        }
+
+        const member = await fetchCurrentMember();
+        if (active) {
+          setSession({ status: "authenticated", member });
+        }
+      } catch (error) {
         if (active) {
           setAccessToken(null);
+          setLoginError(error);
           setSession({ status: "guest" });
         }
       }
@@ -80,12 +83,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     };
   }, [queryClient, router]);
 
-  async function login(values: components["schemas"]["LoginRequest"]) {
-    const member = await loginMutation.mutateAsync(values);
-    loginMutation.reset();
-    queryClient.clear();
-    setSession({ status: "authenticated", member });
-    return member;
+  async function login(redirectUri: string) {
+    await loginWithKeycloak(redirectUri);
   }
 
   async function logout() {
@@ -118,8 +117,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         login,
         logout,
         updateMemberLanguage,
-        isLoggingIn: loginMutation.isPending,
-        loginError: loginMutation.error,
+        loginError,
       }}
     >
       {children}

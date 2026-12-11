@@ -4,8 +4,9 @@ export {
   api,
   authApi,
   logoutSession,
-  reissueAccessToken,
+  restoreAccessToken,
   setAccessToken,
   setSessionExpiredHandler,
 } from "./instance";
+export { loginWithKeycloak } from "./keycloak";
 export type { components, operations, paths } from "./schema";
