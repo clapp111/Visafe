@@ -17,6 +17,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
  * Authorization: Bearer 액세스 토큰을 검증해 SecurityContext에 회원을 넣는다.
+ * 발급자가 Keycloak(SSO)인 토큰은 {@link KeycloakTokenVerifier}로, 나머지는 자체 발급 토큰으로 보고 {@link JwtTokenProvider}로 검증한다.
  * 토큰이 없으면 그냥 통과시키고(공개 API용), 토큰이 잘못되었으면 {@link JwtExceptionFilter}가 401로 응답한다.
  *
  * <p>@Component로 등록하면 서블릿 필터로도 한 번 더 등록되므로 SecurityConfig에서 직접 생성한다.
@@ -29,9 +30,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private static final String MDC_MEMBER_ID = "memberId";
 
     private final JwtTokenProvider jwtTokenProvider;
+    private final KeycloakTokenVerifier keycloakTokenVerifier;
 
-    public JwtAuthenticationFilter(JwtTokenProvider jwtTokenProvider) {
+    public JwtAuthenticationFilter(JwtTokenProvider jwtTokenProvider, KeycloakTokenVerifier keycloakTokenVerifier) {
         this.jwtTokenProvider = jwtTokenProvider;
+        this.keycloakTokenVerifier = keycloakTokenVerifier;
     }
 
     /** 로그인·재발급·로그아웃은 만료된 액세스 토큰이 헤더에 남아 있어도 동작해야 하므로 검사하지 않는다. */
@@ -45,7 +48,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             throws ServletException, IOException {
         String token = resolveToken(request);
         if (token != null) {
-            Authentication authentication = jwtTokenProvider.getAuthentication(token);
+            Authentication authentication = keycloakTokenVerifier.supports(token)
+                    ? keycloakTokenVerifier.getAuthentication(token)
+                    : jwtTokenProvider.getAuthentication(token);
             SecurityContext context = SecurityContextHolder.createEmptyContext();
             context.setAuthentication(authentication);
             SecurityContextHolder.setContext(context);

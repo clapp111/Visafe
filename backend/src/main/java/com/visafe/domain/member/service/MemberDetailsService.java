@@ -50,4 +50,20 @@ public class MemberDetailsService implements UserDetailsService {
     public Optional<MemberDetails> loadByMemberId(Long memberId) {
         return memberRepository.findById(memberId).map(MemberDetails::from);
     }
+
+    /**
+     * 로그인 이메일로 회원 인증 정보를 불러온다.
+     *
+     * <p>Keycloak(SSO) 토큰 인증에서 매 요청 호출한다. 서비스마다 회원 ID가 달라 토큰의 이메일로 회원을 찾으며,
+     * 이메일은 소문자로 정규화한 뒤 조회한다.</p>
+     *
+     * @param email Keycloak 토큰에 담긴 이메일, 없으면 {@code null}
+     * @return 회원 인증 정보, 이메일이 없거나 회원이 없으면 빈 {@link Optional}
+     */
+    public Optional<MemberDetails> loadByLoginEmail(String email) {
+        if (email == null) {
+            return Optional.empty();
+        }
+        return memberRepository.findByLoginEmail(Member.normalizeEmail(email)).map(MemberDetails::from);
+    }
 }

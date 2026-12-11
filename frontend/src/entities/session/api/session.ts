@@ -1,11 +1,5 @@
 import { useMutation } from "@tanstack/react-query";
-import {
-  api,
-  authApi,
-  logoutSession,
-  setAccessToken,
-  type components,
-} from "@/shared/api";
+import { api, logoutSession, type components } from "@/shared/api";
 import type { SessionMember } from "../model/types";
 
 export async function fetchCurrentMember(): Promise<SessionMember> {
@@ -20,30 +14,6 @@ export async function fetchCurrentMember(): Promise<SessionMember> {
   }
 
   return { ...data, name, role };
-}
-
-async function login(values: components["schemas"]["LoginRequest"]) {
-  const { data } = await authApi.post<components["schemas"]["TokenResponse"]>(
-    "/auth/login",
-    values,
-  );
-
-  try {
-    if (!data?.accessToken) {
-      throw new Error("Unable to read the access token");
-    }
-
-    setAccessToken(data.accessToken);
-    return await fetchCurrentMember();
-  } catch (error) {
-    setAccessToken(null);
-    await logoutSession().catch(() => undefined);
-    throw error;
-  }
-}
-
-export function useLoginMutation() {
-  return useMutation({ mutationFn: login });
 }
 
 export function useLogoutMutation() {

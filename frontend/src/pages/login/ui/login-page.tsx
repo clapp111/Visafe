@@ -2,38 +2,36 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import { getPostLoginPath, useSession } from "@/entities/session";
-import { getApiErrorCode } from "@/shared/api";
 import { routes } from "@/shared/config";
 import { useCurrentLanguage } from "@/shared/i18n";
-import { InfoIcon } from "@/shared/ui";
+import { Alert, Button, InfoIcon } from "@/shared/ui";
 import { LOGIN_LABELS } from "../model/labels";
-import type { LoginValues } from "../model/schema";
-import { LoginForm } from "./login-form";
 
 export function LoginPage() {
   const labels = LOGIN_LABELS[useCurrentLanguage()];
   const router = useRouter();
-  const { session, login, isLoggingIn, loginError } = useSession();
-  const isSubmitting = session.status === "restoring" || isLoggingIn;
-  const errorMessage = loginError
-    ? getApiErrorCode(loginError) === "AUTH_LOGIN_FAILED"
-      ? labels.invalidCredentials
-      : labels.loginUnavailable
-    : undefined;
+  const { session, login, loginError } = useSession();
+  const [isRedirecting, setIsRedirecting] = useState(false);
+  const isSubmitting = session.status === "restoring" || isRedirecting;
 
-  async function handleSubmit(values: LoginValues) {
+  // Keycloak에서 로그인하고 돌아왔거나, 다른 서비스의 SSO 세션으로 이미 로그인된 경우
+  useEffect(() => {
+    if (session.status === "authenticated") {
+      const returnTo = new URLSearchParams(window.location.search).get("next");
+      router.replace(getPostLoginPath(session.member.role, returnTo));
+    }
+  }, [router, session]);
+
+  function handleLogin() {
     if (isSubmitting) {
       return;
     }
 
-    const returnTo = new URLSearchParams(window.location.search).get("next");
-    try {
-      const member = await login(values);
-      router.replace(getPostLoginPath(member.role, returnTo));
-    } catch {
-      // The login mutation supplies the form's error message.
-    }
+    setIsRedirecting(true);
+    // 돌아올 때도 이 화면(next 포함)으로 와서 역할에 맞는 화면으로 이동한다.
+    void login(window.location.href).catch(() => setIsRedirecting(false));
   }
 
   return (
@@ -56,12 +54,20 @@ export function LoginPage() {
           <p className="text-muted">{labels.description}</p>
         </div>
 
-        <LoginForm
-          onSubmit={handleSubmit}
-          isSubmitting={isSubmitting}
-          errorMessage={errorMessage}
-          labels={labels}
-        />
+        {loginError !== null && session.status === "guest" && (
+          <Alert tone="danger" accent="left" title={labels.loginUnavailable}>
+            {labels.failedHint}
+          </Alert>
+        )}
+        <div className="rounded-lg border border-border bg-surface p-8">
+          <Button
+            onClick={handleLogin}
+            disabled={isSubmitting}
+            className="w-full"
+          >
+            {isSubmitting ? labels.submitting : labels.submit}
+          </Button>
+        </div>
 
         <div className="flex items-start gap-3 rounded-md bg-surface-muted px-5 py-4">
           <InfoIcon size={24} className="mt-0.5 shrink-0 text-primary" />

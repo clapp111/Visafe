@@ -34,7 +34,7 @@
 ```powershell
 cd backend
 Copy-Item .env.example .env   # 값 채우기
-docker compose up -d          # PostgreSQL
+docker compose up -d          # PostgreSQL, Keycloak(:8180)
 .\gradlew.bat bootRun         # http://localhost:8080
 ```
 
@@ -52,11 +52,12 @@ npm run dev                   # http://localhost:3000
 
 ### 3. 로그인
 
-local 프로필에는 데모 계정이 들어 있습니다. 계정 목록과 비밀번호는 [backend/README.md](backend/README.md#데모-계정-localdev)에 있습니다.
+로그인은 Keycloak(SSO)으로 합니다. 로그인 화면의 버튼을 누르면 Keycloak 로그인 화면으로 이동합니다. Keycloak realm에는 데모 계정과 같은 이메일·비밀번호의 사용자가 들어 있습니다. 계정 목록과 비밀번호는 [backend/README.md](backend/README.md#데모-계정-localdev)에, Keycloak 설정은 [backend/README.md](backend/README.md#keycloak-sso)에 있습니다.
 
 | 주소 | 설명 |
 | --- | --- |
 | http://localhost:3000 | 프론트엔드 |
+| http://localhost:8180 | Keycloak (관리 콘솔 `admin` / `admin`) |
 | http://localhost:8080/swagger-ui.html | Swagger UI |
 | http://localhost:8080/actuator/health | 헬스 체크 |
 

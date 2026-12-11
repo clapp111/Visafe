@@ -19,5 +19,19 @@ services:
       timeout: 3s
       retries: 10
 
+  # SSO 인증 서버 (http://localhost:8180, 관리 콘솔 admin/admin). 시작할 때 keycloak/의 realm(sso-demo)을 불러온다.
+  # 백엔드가 8080을 쓰므로 8180으로 연다.
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.4
+    container_name: visafe-keycloak
+    command: start-dev --import-realm
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USERNAME:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
+    ports:
+      - "8180:8080"
+    volumes:
+      - ./keycloak:/opt/keycloak/data/import:ro
+
 volumes:
   postgres-data:

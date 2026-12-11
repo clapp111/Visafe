@@ -7,6 +7,7 @@ import com.visafe.global.jwt.JwtAuthenticationEntryPoint;
 import com.visafe.global.jwt.JwtAuthenticationFilter;
 import com.visafe.global.jwt.JwtExceptionFilter;
 import com.visafe.global.jwt.JwtTokenProvider;
+import com.visafe.global.jwt.KeycloakTokenVerifier;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
@@ -52,6 +53,7 @@ public class SecurityConfig {
     };
 
     private final JwtTokenProvider jwtTokenProvider;
+    private final KeycloakTokenVerifier keycloakTokenVerifier;
     private final ErrorResponseWriter errorResponseWriter;
     private final JwtAuthenticationEntryPoint jwtAuthenticationEntryPoint;
     private final JwtAccessDeniedHandler jwtAccessDeniedHandler;
@@ -60,7 +62,8 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
         // 필터는 빈으로 등록하지 않고 여기서 만든다. (빈이면 서블릿 필터로도 자동 등록되어 두 번 실행될 수 있음)
-        JwtAuthenticationFilter jwtAuthenticationFilter = new JwtAuthenticationFilter(jwtTokenProvider);
+        JwtAuthenticationFilter jwtAuthenticationFilter =
+                new JwtAuthenticationFilter(jwtTokenProvider, keycloakTokenVerifier);
         JwtExceptionFilter jwtExceptionFilter = new JwtExceptionFilter(errorResponseWriter);
 
         http.authorizeHttpRequests(authorize -> authorize
