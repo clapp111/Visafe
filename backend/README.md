@@ -18,7 +18,7 @@ Visafe API 서버 (Spring Boot 4.1 / Java 21 / PostgreSQL)
 ## 로컬 실행
 
 ```bash
-# 1. PostgreSQL 실행
+# 1. PostgreSQL, Keycloak 실행
 docker compose up -d
 
 # 2. 서버 실행 (기본 프로필: local)
@@ -99,6 +99,8 @@ frontend·contracts만 바꾼 커밋/푸시는 검사 없이 통과합니다. �
 | `DB_USERNAME` / `DB_PASSWORD` | `visafe` / `visafe` | 필수 |
 | `SERVER_PORT` | `8080` | `8080` |
 | `POSTGRES_PORT` | `5432` (docker compose 호스트 포트) | — |
+| `KEYCLOAK_ISSUER_URI` | `http://localhost:8180/realms/sso-demo` | 비우면 Keycloak 토큰을 받지 않음 |
+| `KEYCLOAK_CLIENT_ID` | `visafe-web` | `visafe-web` |
 
 로컬 값은 `.env.example`을 복사해 `backend/.env`로 만들어 바꿉니다. `.env`는 Spring(local 프로필)과 `docker compose`가 함께 읽으며 커밋하지 않습니다.
 PC에 PostgreSQL이 설치되어 5432를 이미 쓰고 있다면 `.env`에 `POSTGRES_PORT=5433`과 `DB_URL=jdbc:postgresql://localhost:5433/visafe`를 넣으세요.
@@ -137,6 +139,16 @@ local·dev 프로필은 `db/seed/R__demo_seed.sql`로 데모 계정을 넣습니
 | `worker2@demo.visafe.test` | WORKER | Nguyễn Văn An | 동명이인. 2001-09-03, 1357 |
 | `worker3@demo.visafe.test` | WORKER | Lê Thị Hoa | 1996-12-25, 2468 |
 | `admin@demo.visafe.test` | ADMIN | 감독기관 담당자 | |
+
+### Keycloak (SSO)
+
+`docker compose up -d`가 Keycloak(http://localhost:8180)을 함께 띄우고 `keycloak/sso-demo-realm.json`의 realm `sso-demo`를 불러옵니다. 관리 콘솔 계정은 `admin` / `admin`입니다.
+
+- 클라이언트: `visafe-web`(http://localhost:3000), `grading-web`(http://localhost:5173). 둘 다 public 클라이언트이고 Authorization Code + PKCE(S256)를 씁니다.
+- 사용자: 위 데모 계정과 같은 이메일·비밀번호. 자체 회원가입은 꺼져 있습니다.
+- 서버는 발급자(`iss`)가 이 realm인 토큰을 JWKS 공개키(RS256)로 검증하고, `azp`가 `visafe-web`이며 이메일이 인증된 경우에만 이메일로 회원을 찾습니다. Visafe에 없는 이메일은 401입니다. 그 밖의 토큰은 기존처럼 자체 발급 토큰으로 검증합니다.
+
+realm 파일은 처음 띄울 때만 불러옵니다. 파일을 바꾼 뒤에는 `docker compose up -d --force-recreate keycloak`으로 컨테이너를 다시 만듭니다.
 
 ## 파일 저장소 (S3)
 
