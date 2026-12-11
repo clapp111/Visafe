@@ -1,0 +1,93 @@
+{
+  "realm": "sso-demo",
+  "displayName": "Visafe SSO",
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": false,
+  "clients": [
+    {
+      "clientId": "visafe-web",
+      "name": "Visafe",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "frontchannelLogout": true,
+      "rootUrl": "http://localhost:3000",
+      "redirectUris": ["http://localhost:3000/*"],
+      "webOrigins": ["http://localhost:3000"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:3000/*"
+      }
+    },
+    {
+      "clientId": "grading-web",
+      "name": "Auto Grading",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "frontchannelLogout": true,
+      "rootUrl": "http://localhost:5173",
+      "redirectUris": ["http://localhost:5173/*"],
+      "webOrigins": ["http://localhost:5173"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:5173/*"
+      }
+    }
+  ],
+  "users": [
+    {
+      "username": "employer@demo.visafe.test",
+      "email": "employer@demo.visafe.test",
+      "emailVerified": true,
+      "firstName": "민수",
+      "lastName": "김",
+      "enabled": true,
+      "credentials": [{ "type": "password", "value": "visafe-demo-1234", "temporary": false }]
+    },
+    {
+      "username": "worker1@demo.visafe.test",
+      "email": "worker1@demo.visafe.test",
+      "emailVerified": true,
+      "firstName": "Văn An",
+      "lastName": "Nguyễn",
+      "enabled": true,
+      "credentials": [{ "type": "password", "value": "visafe-demo-1234", "temporary": false }]
+    },
+    {
+      "username": "worker2@demo.visafe.test",
+      "email": "worker2@demo.visafe.test",
+      "emailVerified": true,
+      "firstName": "Văn An",
+      "lastName": "Nguyễn",
+      "enabled": true,
+      "credentials": [{ "type": "password", "value": "visafe-demo-1234", "temporary": false }]
+    },
+    {
+      "username": "worker3@demo.visafe.test",
+      "email": "worker3@demo.visafe.test",
+      "emailVerified": true,
+      "firstName": "Thị Hoa",
+      "lastName": "Lê",
+      "enabled": true,
+      "credentials": [{ "type": "password", "value": "visafe-demo-1234", "temporary": false }]
+    },
+    {
+      "username": "admin@demo.visafe.test",
+      "email": "admin@demo.visafe.test",
+      "emailVerified": true,
+      "firstName": "담당자",
+      "lastName": "감독기관",
+      "enabled": true,
+      "credentials": [{ "type": "password", "value": "visafe-demo-1234", "temporary": false }]
+    }
+  ]
+}
